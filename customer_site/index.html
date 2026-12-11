@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickDash — Instant Delivery</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+  <!-- Top Navbar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="bg-emerald-600 text-white font-bold px-2.5 py-1 rounded text-sm">QD</span>
+        <div>
+          <h1 class="font-bold text-lg leading-tight">QuickDash</h1>
+          <p class="text-xs text-slate-500">10-Minute Grocery &amp; Essentials</p>
+        </div>
+      </div>
+
+      <!-- Delivery Address Pill -->
+      <button id="addressBtn" onclick="openProfileModal()" class="text-left border border-slate-200 rounded-lg px-3 py-1.5 bg-slate-50 hover:bg-slate-100 max-w-xs sm:max-w-sm">
+        <div class="text-[11px] font-semibold text-emerald-700 uppercase">Deliver To</div>
+        <div id="headerAddressText" class="text-xs text-slate-700 truncate">Login to set delivery address</div>
+      </button>
+
+      <!-- Nav Actions -->
+      <div class="flex items-center gap-2">
+        <button onclick="switchView('shop')" id="navShopBtn" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">Shop</button>
+        <button onclick="switchView('orders')" id="navOrdersBtn" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">My Orders</button>
+        <button onclick="toggleCartDrawer(true)" class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800">
+          Cart (<span id="cartCountBadge">0</span>)
+        </button>
+        <button id="authBtn" onclick="openLoginModal()" class="px-3 py-1.5 rounded-lg text-sm font-medium border border-slate-300 bg-white hover:bg-slate-50">Login</button>
+        <button id="logoutBtn" onclick="logout()" class="hidden px-3 py-1.5 rounded-lg text-sm font-medium border border-red-200 text-red-700 bg-red-50 hover:bg-red-100">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Alert Banner -->
+  <div id="toastBox" class="hidden max-w-7xl mx-auto w-full px-4 mt-3">
+    <div id="toastInner" class="px-4 py-2.5 rounded-lg text-sm font-medium border"></div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto w-full px-4 py-5 flex-1">
+    <!-- SHOP VIEW -->
+    <section id="shopView">
+      <!-- Search & Delivery Promo Bar -->
+      <div class="bg-white border border-slate-200 rounded-lg p-3 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex-1 min-w-[220px] flex gap-2">
+          <input id="searchInput" type="text" placeholder="Search tomatoes, milk, rice, SKU..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600" oninput="renderProducts()" />
+        </div>
+        <div id="deliveryBanner" class="text-xs font-medium text-slate-600 bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-2 rounded-lg">
+          Loading delivery rates...
+        </div>
+      </div>
+
+      <!-- Category Filter Tabs -->
+      <div id="categoryBar" class="flex flex-wrap gap-2 mb-5"></div>
+
+      <!-- Product Grid -->
+      <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+      <div id="emptyProductsMsg" class="hidden text-center py-12 text-slate-500 text-sm bg-white border border-slate-200 rounded-lg">
+        No products match your search or category filter.
+      </div>
+    </section>
+
+    <!-- ORDERS VIEW -->
+    <section id="ordersView" class="hidden">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-xl font-bold">My Orders &amp; Live Tracking</h2>
+          <p class="text-xs text-slate-500">Auto-refreshes every 5 seconds. Cancel anytime before dispatch.</p>
+        </div>
+        <button onclick="loadOrders()" class="px-3 py-1.5 rounded-lg text-sm border border-slate-300 bg-white hover:bg-slate-50">Refresh</button>
+      </div>
+      <div id="ordersList" class="space-y-4"></div>
+    </section>
+  </main>
+
+  <!-- CART & CHECKOUT DRAWER -->
+  <div id="cartDrawer" class="hidden fixed inset-0 z-40 flex justify-end bg-black/40">
+    <div class="bg-white w-full max-w-md h-full flex flex-col border-l border-slate-200">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-base">Your Cart &amp; Bill Summary</h3>
+        <button onclick="toggleCartDrawer(false)" class="text-sm text-slate-500 hover:text-slate-900 px-2 py-1 border rounded">Close</button>
+      </div>
+
+      <div id="cartItemsContainer" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+
+      <div class="border-t border-slate-200 p-4 bg-slate-50 space-y-3">
+        <!-- Itemized Bill Summary -->
+        <div class="bg-white border border-slate-200 rounded-lg p-3 text-sm space-y-1.5">
+          <div class="font-semibold text-xs uppercase text-slate-500 mb-1">Itemized Bill Summary</div>
+          <div id="billItemsMini" class="text-xs text-slate-600 space-y-1 max-h-24 overflow-y-auto border-b border-slate-100 pb-2"></div>
+          <div class="flex justify-between pt-1">
+            <span class="text-slate-600">Items Subtotal</span>
+            <span id="billSubtotal" class="font-medium">₹0.00</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-600">Delivery Fee</span>
+            <span id="billDeliveryFee" class="font-medium">₹0.00</span>
+          </div>
+          <div id="freeDeliveryHint" class="text-xs text-emerald-700 font-medium"></div>
+          <div class="flex justify-between border-t border-slate-200 pt-2 font-bold text-base">
+            <span>Grand Total</span>
+            <span id="billGrandTotal">₹0.00</span>
+          </div>
+        </div>
+
+        <!-- Payment Method -->
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Payment Method</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm cursor-pointer">
+              <input type="radio" name="paymentMethod" value="UPI" checked />
+              <span>UPI (Instant Pay)</span>
+            </label>
+            <label class="flex items-center gap-2 border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm cursor-pointer">
+              <input type="radio" name="paymentMethod" value="COD" />
+              <span>Cash on Delivery</span>
+            </label>
+          </div>
+        </div>
+
+        <button id="placeOrderBtn" onclick="placeOrder()" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm disabled:opacity-50">
+          Place Order
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OTP LOGIN MODAL -->
+  <div id="loginModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div class="bg-white rounded-lg border border-slate-200 w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg">Customer Login</h3>
+        <button onclick="closeLoginModal()" class="text-xs text-slate-500 border px-2 py-1 rounded">Close</button>
+      </div>
+      <div id="loginStepPhone" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Phone Number</label>
+          <input id="loginPhoneInput" type="tel" placeholder="e.g. 9876543210" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <button onclick="requestOtp()" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm">Send OTP</button>
+      </div>
+      <div id="loginStepOtp" class="hidden space-y-3">
+        <div id="devOtpBanner" class="hidden text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded p-2"></div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Enter 6-Digit OTP</label>
+          <input id="loginOtpInput" type="text" maxlength="6" placeholder="6-digit OTP" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm tracking-widest" />
+        </div>
+        <div class="flex gap-2">
+          <button onclick="resetLoginStep()" class="px-3 py-2 rounded-lg border border-slate-300 text-sm">Back</button>
+          <button onclick="verifyOtp()" class="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm">Verify &amp; Continue</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIRST-TIME PROFILE & ADDRESS MODAL -->
+  <div id="profileModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div class="bg-white rounded-lg border border-slate-200 w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg">Name &amp; Delivery Address</h3>
+        <button id="closeProfileBtn" onclick="closeProfileModal()" class="text-xs text-slate-500 border px-2 py-1 rounded">Close</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+          <input id="profileNameInput" type="text" placeholder="Enter your name" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-semibold text-slate-600">Delivery Address</label>
+            <button type="button" onclick="detectGpsLocation()" class="text-xs font-semibold text-emerald-700 hover:underline">Use Current GPS Location</button>
+          </div>
+          <textarea id="profileAddressInput" rows="3" placeholder="Flat/House No, Street, Landmark, Pincode" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+          <div id="gpsCoordsNote" class="text-[11px] text-slate-500 mt-1"></div>
+        </div>
+        <button onclick="saveProfile()" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm">Save Address</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE =
+      new URLSearchParams(window.location.search).get("api") ||
+      localStorage.getItem("qd_api_base") ||
+      (window.location.port === "8000" ? window.location.origin : "http://127.0.0.1:8000");
+
+    let token = localStorage.getItem("qd_customer_token") || "";
+    let customer = JSON.parse(localStorage.getItem("qd_customer_user") || "null");
+    let products = [];
+    let categories = [];
+    let selectedCategory = "All";
+    let deliverySettings = { base_delivery_fee: 25, free_delivery_threshold: 199 };
+    let cart = JSON.parse(localStorage.getItem("qd_cart") || "{}"); // { [product_id]: qty }
+    let detectedCoords = { lat: null, lng: null };
+    let ordersPollTimer = null;
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function resolveImg(url) {
+      if (!url) return `${API_BASE}/static/categories/general.svg`;
+      if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("data:")) return url;
+      return `${API_BASE}${url.startsWith("/") ? "" : "/"}${url}`;
+    }
+
+    function showToast(msg, type = "info") {
+      const box = document.getElementById("toastBox");
+      const inner = document.getElementById("toastInner");
+      const styles = {
+        info: "bg-blue-50 border-blue-200 text-blue-900",
+        success: "bg-emerald-50 border-emerald-200 text-emerald-900",
+        error: "bg-red-50 border-red-200 text-red-900",
+      };
+      inner.className = `px-4 py-2.5 rounded-lg text-sm font-medium border ${styles[type] || styles.info}`;
+      inner.textContent = msg;
+      box.classList.remove("hidden");
+      setTimeout(() => box.classList.add("hidden"), 4500);
+    }
+
+    async function apiFetch(path, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      if (options.body && !(options.body instanceof FormData)) {
+        headers["Content-Type"] = "application/json";
+      }
+      const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401 && token) {
+          logout(false);
+        }
+        throw new Error(data.detail || `Request failed (${res.status})`);
+      }
+      return data;
+    }
+
+    function syncAuthUi() {
+      const authBtn = document.getElementById("authBtn");
+      const logoutBtn = document.getElementById("logoutBtn");
+      const addrText = document.getElementById("headerAddressText");
+      if (token && customer) {
+        authBtn.textContent = customer.name ? customer.name : customer.phone;
+        authBtn.onclick = openProfileModal;
+        logoutBtn.classList.remove("hidden");
+        addrText.textContent = customer.address || "Tap to set delivery address";
+      } else {
+        authBtn.textContent = "Login";
+        authBtn.onclick = openLoginModal;
+        logoutBtn.classList.add("hidden");
+        addrText.textContent = "Login to set delivery address";
+      }
+    }
+
+    function logout(showNotice = true) {
+      token = "";
+      customer = null;
+      localStorage.removeItem("qd_customer_token");
+      localStorage.removeItem("qd_customer_user");
+      syncAuthUi();
+      switchView("shop");
+      if (showNotice) showToast("Logged out.", "info");
+    }
+
+    // ---------- Catalog ----------
+    async function loadCatalog() {
+      try {
+        const data = await apiFetch("/api/customer/catalog");
+        products = data.items || [];
+        categories = ["All", ...(data.categories || [])];
+        deliverySettings = data.delivery_settings || deliverySettings;
+        document.getElementById("deliveryBanner").textContent =
+          `Free delivery on orders ≥ ₹${deliverySettings.free_delivery_threshold.toFixed(0)} (else ₹${deliverySettings.base_delivery_fee.toFixed(0)})`;
+
+        // Clamp cart quantities to latest live stock
+        for (const pid of Object.keys(cart)) {
+          const prod = products.find((p) => String(p.id) === String(pid));
+          if (!prod || prod.stock <= 0) {
+            delete cart[pid];
+          } else if (cart[pid] > prod.stock) {
+            cart[pid] = prod.stock;
+          }
+        }
+        saveCartState();
+        renderCategories();
+        renderProducts();
+        renderCart();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    function renderCategories() {
+      const bar = document.getElementById("categoryBar");
+      bar.innerHTML = categories
+        .map((cat) => {
+          const active = cat === selectedCategory;
+          return `<button onclick="selectCategory('${esc(cat)}')" class="px-3 py-1.5 rounded-full text-xs font-medium border ${
+            active
+              ? "bg-emerald-600 text-white border-emerald-600"
+              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+          }">${esc(cat)}</button>`;
+        })
+        .join("");
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategories();
+      renderProducts();
+    }
+
+    function renderProducts() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const filtered = products
+        .filter((p) => {
+          if (selectedCategory !== "All" && p.category !== selectedCategory) return false;
+          if (!q) return true;
+          return (
+            p.name.toLowerCase().includes(q) ||
+            p.sku.toLowerCase().includes(q) ||
+            (p.description || "").toLowerCase().includes(q) ||
+            p.category.toLowerCase().includes(q)
+          );
+        })
+        .sort((a, b) => {
+          const aIn = a.stock > 0 ? 0 : 1;
+          const bIn = b.stock > 0 ? 0 : 1;
+          if (aIn !== bIn) return aIn - bIn;
+          return a.name.localeCompare(b.name);
+        });
+
+      const grid = document.getElementById("productGrid");
+      const empty = document.getElementById("emptyProductsMsg");
+      if (filtered.length === 0) {
+        grid.innerHTML = "";
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      grid.innerHTML = filtered
+        .map((p) => {
+          const outOfStock = p.stock <= 0;
+          const lowStock = p.stock >= 1 && p.stock <= 5;
+          const qtyInCart = cart[p.id] || 0;
+          const metaLine =
+            p.product_type === "Fresh"
+              ? p.shelf_life
+                ? `Shelf life: ${esc(p.shelf_life)}`
+                : "Fresh Produce"
+              : p.ingredients
+              ? `Ingredients: ${esc(p.ingredients)}`
+              : "Packaged";
+
+          return `
+            <div class="bg-white border border-slate-200 rounded-lg p-3 flex flex-col justify-between ${outOfStock ? "opacity-65" : ""}">
+              <div>
+                <div class="relative mb-2.5 bg-slate-100 rounded-md overflow-hidden h-36 flex items-center justify-center">
+                  <img src="${esc(resolveImg(p.image_url))}" alt="${esc(p.name)}" class="h-full w-full object-cover" onerror="this.src='${API_BASE}/static/categories/general.svg'" />
+                  ${
+                    outOfStock
+                      ? `<span class="absolute top-2 left-2 bg-slate-900 text-white text-[11px] font-semibold px-2 py-0.5 rounded">Out of Stock</span>`
+                      : lowStock
+                      ? `<span class="absolute top-2 left-2 bg-amber-600 text-white text-[11px] font-semibold px-2 py-0.5 rounded">Only ${p.stock} left — Hurry!</span>`
+                      : ""
+                  }
+                </div>
+                <div class="text-[11px] text-slate-500 flex justify-between">
+                  <span>${esc(p.category)}</span>
+                  <span>${esc(p.unit)}</span>
+                </div>
+                <h4 class="font-semibold text-sm text-slate-900 mt-0.5 leading-snug">${esc(p.name)}</h4>
+                ${p.description ? `<p class="text-xs text-slate-600 mt-1 line-clamp-2">${esc(p.description)}</p>` : ""}
+                <p class="text-[11px] text-slate-500 mt-1 line-clamp-1">${metaLine}</p>
+              </div>
+
+              <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                <div class="font-bold text-base text-slate-900">
+                  ${p.price > 0 ? `₹${p.price.toFixed(2)}` : `<span class="text-xs text-slate-400">Price TBA</span>`}
+                </div>
+                ${
+                  outOfStock
+                    ? `<button disabled class="px-3 py-1.5 rounded text-xs font-semibold bg-slate-200 text-slate-500 cursor-not-allowed">Out of Stock</button>`
+                    : qtyInCart > 0
+                    ? `<div class="flex items-center border border-emerald-600 rounded overflow-hidden">
+                        <button onclick="updateCartQty(${p.id}, -1)" class="px-2.5 py-1 bg-emerald-50 text-emerald-800 font-bold text-sm hover:bg-emerald-100">-</button>
+                        <span class="px-2.5 py-1 text-xs font-bold">${qtyInCart}</span>
+                        <button onclick="updateCartQty(${p.id}, 1)" ${qtyInCart >= p.stock ? "disabled" : ""} class="px-2.5 py-1 bg-emerald-50 text-emerald-800 font-bold text-sm hover:bg-emerald-100 disabled:opacity-40">+</button>
+                      </div>`
+                    : `<button onclick="updateCartQty(${p.id}, 1)" ${p.price <= 0 ? "disabled" : ""} class="px-3 py-1.5 rounded text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white disabled:bg-slate-200 disabled:text-slate-500">Add</button>`
+                }
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    // ---------- Cart & Bill ----------
+    function saveCartState() {
+      localStorage.setItem("qd_cart", JSON.stringify(cart));
+      const totalQty = Object.values(cart).reduce((acc, q) => acc + q, 0);
+      document.getElementById("cartCountBadge").textContent = totalQty;
+    }
+
+    function updateCartQty(productId, delta) {
+      const p = products.find((item) => item.id === productId);
+      if (!p) return;
+      const current = cart[productId] || 0;
+      const next = current + delta;
+      if (next <= 0) {
+        delete cart[productId];
+      } else if (next > p.stock) {
+        cart[productId] = p.stock;
+        showToast(`Maximum available stock for ${p.name} is ${p.stock}.`, "error");
+      } else {
+        cart[productId] = next;
+      }
+      saveCartState();
+      renderProducts();
+      renderCart();
+    }
+
+    function toggleCartDrawer(open) {
+      document.getElementById("cartDrawer").classList.toggle("hidden", !open);
+      if (open) renderCart();
+    }
+
+    function renderCart() {
+      const container = document.getElementById("cartItemsContainer");
+      const billMini = document.getElementById("billItemsMini");
+      const entries = Object.entries(cart)
+        .map(([pid, qty]) => ({ product: products.find((p) => String(p.id) === String(pid)), qty }))
+        .filter((e) => e.product && e.qty > 0);
+
+      if (entries.length === 0) {
+        container.innerHTML = `<div class="text-center text-sm text-slate-500 py-10">Your cart is empty. Add in-stock items to continue.</div>`;
+        billMini.innerHTML = `<div class="text-slate-400">No items</div>`;
+        document.getElementById("billSubtotal").textContent = "₹0.00";
+        document.getElementById("billDeliveryFee").textContent = "₹0.00";
+        document.getElementById("billGrandTotal").textContent = "₹0.00";
+        document.getElementById("freeDeliveryHint").textContent = "";
+        document.getElementById("placeOrderBtn").disabled = true;
+        return;
+      }
+
+      document.getElementById("placeOrderBtn").disabled = false;
+      let subtotal = 0;
+
+      container.innerHTML = entries
+        .map(({ product: p, qty }) => {
+          const lineTotal = p.price * qty;
+          subtotal += lineTotal;
+          return `
+            <div class="border border-slate-200 rounded-lg p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-semibold text-sm truncate">${esc(p.name)}</div>
+                <div class="text-xs text-slate-500">${esc(p.unit)} • ₹${p.price.toFixed(2)} each</div>
+                ${p.stock <= 5 ? `<div class="text-[11px] text-amber-700">Only ${p.stock} left</div>` : ""}
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="flex items-center border border-slate-300 rounded">
+                  <button onclick="updateCartQty(${p.id}, -1)" class="px-2 py-0.5 text-sm font-bold">-</button>
+                  <span class="px-2 text-xs font-semibold">${qty}</span>
+                  <button onclick="updateCartQty(${p.id}, 1)" ${qty >= p.stock ? "disabled" : ""} class="px-2 py-0.5 text-sm font-bold disabled:opacity-40">+</button>
+                </div>
+                <div class="text-sm font-semibold w-16 text-right">₹${lineTotal.toFixed(2)}</div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      billMini.innerHTML = entries
+        .map(({ product: p, qty }) => `<div class="flex justify-between"><span>${esc(p.name)} × ${qty}</span><span>₹${(p.price * qty).toFixed(2)}</span></div>`)
+        .join("");
+
+      const fee = subtotal >= deliverySettings.free_delivery_threshold ? 0 : deliverySettings.base_delivery_fee;
+      const grandTotal = subtotal + fee;
+
+      document.getElementById("billSubtotal").textContent = `₹${subtotal.toFixed(2)}`;
+      document.getElementById("billDeliveryFee").innerHTML =
+        fee === 0 ? `<span class="text-emerald-700 font-semibold">FREE</span>` : `₹${fee.toFixed(2)}`;
+      document.getElementById("billGrandTotal").textContent = `₹${grandTotal.toFixed(2)}`;
+
+      const hint = document.getElementById("freeDeliveryHint");
+      if (fee > 0) {
+        const diff = deliverySettings.free_delivery_threshold - subtotal;
+        hint.textContent = `Add ₹${diff.toFixed(2)} more for FREE delivery!`;
+      } else {
+        hint.textContent = "Free delivery unlocked!";
+      }
+    }
+
+    async function placeOrder() {
+      if (!token) {
+        toggleCartDrawer(false);
+        openLoginModal();
+        showToast("Please login with Phone + OTP to place your order.", "info");
+        return;
+      }
+      if (!customer?.name || !customer?.address) {
+        toggleCartDrawer(false);
+        openProfileModal();
+        showToast("Please add your name & delivery address first.", "info");
+        return;
+      }
+
+      const items = Object.entries(cart).map(([product_id, quantity]) => ({
+        product_id: Number(product_id),
+        quantity: Number(quantity),
+      }));
+      if (items.length === 0) return;
+
+      const payment_method = document.querySelector('input[name="paymentMethod"]:checked').value;
+      const btn = document.getElementById("placeOrderBtn");
+      btn.disabled = true;
+      btn.textContent = "Placing Order...";
+
+      try {
+        const order = await apiFetch("/api/customer/orders", {
+          method: "POST",
+          body: JSON.stringify({
+            payment_method,
+            delivery_address: customer.address,
+            latitude: customer.latitude,
+            longitude: customer.longitude,
+            items,
+          }),
+        });
+        cart = {};
+        saveCartState();
+        toggleCartDrawer(false);
+        showToast(`Order ${order.order_number} placed successfully!`, "success");
+        await loadCatalog();
+        switchView("orders");
+      } catch (err) {
+        showToast(err.message, "error");
+        await loadCatalog();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Place Order";
+      }
+    }
+
+    // ---------- Auth & Profile ----------
+    function openLoginModal() {
+      document.getElementById("loginModal").classList.remove("hidden");
+    }
+    function closeLoginModal() {
+      document.getElementById("loginModal").classList.add("hidden");
+    }
+    function resetLoginStep() {
+      document.getElementById("loginStepPhone").classList.remove("hidden");
+      document.getElementById("loginStepOtp").classList.add("hidden");
+    }
+
+    async function requestOtp() {
+      const phone = document.getElementById("loginPhoneInput").value.trim();
+      if (!phone) return showToast("Enter your phone number.", "error");
+      try {
+        const data = await apiFetch("/api/customer/auth/request-otp", {
+          method: "POST",
+          body: JSON.stringify({ phone }),
+        });
+        document.getElementById("loginStepPhone").classList.add("hidden");
+        document.getElementById("loginStepOtp").classList.remove("hidden");
+        const devBanner = document.getElementById("devOtpBanner");
+        if (data.dev_otp) {
+          devBanner.textContent = `DEV OTP (also logged in backend): ${data.dev_otp}`;
+          devBanner.classList.remove("hidden");
+        } else {
+          devBanner.classList.add("hidden");
+        }
+        showToast(data.message, "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function verifyOtp() {
+      const phone = document.getElementById("loginPhoneInput").value.trim();
+      const code = document.getElementById("loginOtpInput").value.trim();
+      if (!code) return showToast("Enter OTP.", "error");
+      try {
+        const data = await apiFetch("/api/customer/auth/verify-otp", {
+          method: "POST",
+          body: JSON.stringify({ phone, code }),
+        });
+        token = data.token;
+        customer = data.customer;
+        localStorage.setItem("qd_customer_token", token);
+        localStorage.setItem("qd_customer_user", JSON.stringify(customer));
+        syncAuthUi();
+        closeLoginModal();
+        resetLoginStep();
+        if (data.needs_profile) {
+          openProfileModal();
+        } else {
+          showToast(`Welcome back, ${customer.name}!`, "success");
+        }
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    function openProfileModal() {
+      if (!token) return openLoginModal();
+      document.getElementById("profileNameInput").value = customer?.name || "";
+      document.getElementById("profileAddressInput").value = customer?.address || "";
+      detectedCoords = { lat: customer?.latitude ?? null, lng: customer?.longitude ?? null };
+      document.getElementById("gpsCoordsNote").textContent =
+        detectedCoords.lat != null ? `Saved GPS: ${detectedCoords.lat.toFixed(5)}, ${detectedCoords.lng.toFixed(5)}` : "";
+      document.getElementById("profileModal").classList.remove("hidden");
+    }
+    function closeProfileModal() {
+      document.getElementById("profileModal").classList.add("hidden");
+    }
+
+    function detectGpsLocation() {
+      if (!navigator.geolocation) {
+        return showToast("Geolocation is not supported by your browser. Enter address manually.", "error");
+      }
+      const note = document.getElementById("gpsCoordsNote");
+      note.textContent = "Fetching GPS coordinates...";
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          detectedCoords = { lat, lng };
+          note.textContent = `GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)} — reverse geocoding...`;
+          try {
+            const resp = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`);
+            const geo = await resp.json();
+            if (geo && geo.display_name) {
+              document.getElementById("profileAddressInput").value = geo.display_name;
+              note.textContent = `GPS locked: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+            } else {
+              note.textContent = `GPS locked (${lat.toFixed(5)}, ${lng.toFixed(5)}). Please refine address manually.`;
+            }
+          } catch {
+            document.getElementById("profileAddressInput").value =
+              document.getElementById("profileAddressInput").value || `Lat ${lat.toFixed(5)}, Lng ${lng.toFixed(5)}`;
+            note.textContent = `GPS locked (${lat.toFixed(5)}, ${lng.toFixed(5)}).`;
+          }
+        },
+        (err) => {
+          note.textContent = "Could not access GPS. Please enter your address manually.";
+          showToast(`GPS error: ${err.message}`, "error");
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    async function saveProfile() {
+      const name = document.getElementById("profileNameInput").value.trim();
+      const address = document.getElementById("profileAddressInput").value.trim();
+      if (!name || !address) return showToast("Both name and delivery address are required.", "error");
+      try {
+        const updated = await apiFetch("/api/customer/profile", {
+          method: "PUT",
+          body: JSON.stringify({
+            name,
+            address,
+            latitude: detectedCoords.lat,
+            longitude: detectedCoords.lng,
+          }),
+        });
+        customer = updated;
+        localStorage.setItem("qd_customer_user", JSON.stringify(customer));
+        syncAuthUi();
+        closeProfileModal();
+        showToast("Delivery profile saved!", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    // ---------- Orders & Live Tracking ----------
+    function switchView(view) {
+      const shopView = document.getElementById("shopView");
+      const ordersView = document.getElementById("ordersView");
+      const navShop = document.getElementById("navShopBtn");
+      const navOrders = document.getElementById("navOrdersBtn");
+      if (ordersPollTimer) {
+        clearInterval(ordersPollTimer);
+        ordersPollTimer = null;
+      }
+
+      if (view === "orders") {
+        if (!token) {
+          openLoginModal();
+          return;
+        }
+        shopView.classList.add("hidden");
+        ordersView.classList.remove("hidden");
+        navOrders.className = "px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200";
+        navShop.className = "px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-slate-700 border border-slate-200 hover:bg-slate-50";
+        loadOrders();
+        ordersPollTimer = setInterval(loadOrders, 5000);
+      } else {
+        ordersView.classList.add("hidden");
+        shopView.classList.remove("hidden");
+        navShop.className = "px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200";
+        navOrders.className = "px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-slate-700 border border-slate-200 hover:bg-slate-50";
+      }
+    }
+
+    async function loadOrders() {
+      if (!token) return;
+      try {
+        const data = await apiFetch("/api/customer/orders");
+        const orders = data.orders || [];
+        const container = document.getElementById("ordersList");
+        if (orders.length === 0) {
+          container.innerHTML = `<div class="bg-white border border-slate-200 rounded-lg p-8 text-center text-sm text-slate-500">You have not placed any orders yet.</div>`;
+          return;
+        }
+
+        const steps = ["PLACED", "PACKED", "OUT_FOR_DELIVERY", "DELIVERED"];
+        container.innerHTML = orders
+          .map((o) => {
+            const canCancel = o.status === "PLACED" || o.status === "PACKED";
+            const cancelled = o.status === "CANCELLED";
+            const currentIdx = steps.indexOf(o.status);
+
+            const stepper = cancelled
+              ? `<div class="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded px-3 py-1.5 inline-block">Order Cancelled (${esc(o.payment_status)})</div>`
+              : `<div class="grid grid-cols-4 gap-2 text-center text-[11px] font-semibold">
+                  ${steps
+                    .map((s, idx) => {
+                      const done = idx <= currentIdx;
+                      return `<div class="px-2 py-1.5 rounded border ${
+                        done ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-50 text-slate-400 border-slate-200"
+                      }">${s.replace(/_/g, " ")}</div>`;
+                    })
+                    .join("")}
+                </div>`;
+
+            return `
+              <div class="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                  <div>
+                    <div class="font-bold text-sm">${esc(o.order_number)}</div>
+                    <div class="text-xs text-slate-500">${esc(o.created_at ? new Date(o.created_at + "Z").toLocaleString() : "")} • ${esc(o.payment_method)} (${esc(o.payment_status)})</div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-base">₹${o.total_amount.toFixed(2)}</span>
+                    ${
+                      canCancel
+                        ? `<button onclick="cancelOrder(${o.id})" class="px-3 py-1 rounded text-xs font-semibold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100">Cancel Order</button>`
+                        : ""
+                    }
+                  </div>
+                </div>
+
+                ${stepper}
+
+                <div class="grid sm:grid-cols-2 gap-3 text-xs bg-slate-50 p-3 rounded border border-slate-100">
+                  <div>
+                    <div class="font-semibold text-slate-700 mb-1">Delivery Address</div>
+                    <div class="text-slate-600">${esc(o.delivery_address)}</div>
+                  </div>
+                  <div>
+                    <div class="font-semibold text-slate-700 mb-1">Rider Details</div>
+                    ${
+                      o.rider
+                        ? `<div class="text-slate-700">${esc(o.rider.name)} (${esc(o.rider.rider_code)}) • ${esc(o.rider.phone)} • ${esc(o.rider.vehicle_number)}</div>`
+                        : `<div class="text-slate-400">Assigning delivery partner...</div>`
+                    }
+                  </div>
+                </div>
+
+                <div class="text-xs space-y-1 border-t border-slate-100 pt-2">
+                  ${o.items
+                    .map(
+                      (i) =>
+                        `<div class="flex justify-between text-slate-700"><span>${esc(i.name)} (${esc(i.unit)}) × ${i.quantity}</span><span>₹${i.line_total.toFixed(2)}</span></div>`
+                    )
+                    .join("")}
+                  <div class="flex justify-between text-slate-500 pt-1 border-t border-slate-100">
+                    <span>Subtotal: ₹${o.subtotal.toFixed(2)} + Delivery: ₹${o.delivery_fee.toFixed(2)}</span>
+                    <span class="font-bold text-slate-900">Total: ₹${o.total_amount.toFixed(2)}</span>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function cancelOrder(orderId) {
+      if (!confirm("Cancel this order before dispatch? Stock will be restored.")) return;
+      try {
+        await apiFetch(`/api/customer/orders/${orderId}/cancel`, { method: "POST" });
+        showToast("Order cancelled and stock restored.", "info");
+        await loadOrders();
+        await loadCatalog();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    // Init
+    syncAuthUi();
+    loadCatalog();
+  </script>
+</body>
+</html>

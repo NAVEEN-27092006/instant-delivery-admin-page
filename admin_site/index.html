@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickDash — Operations &amp; Admin Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+  <!-- LOGIN SCREEN -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-lg w-full max-w-md p-6 space-y-5">
+      <div>
+        <div class="inline-block bg-slate-900 text-white text-xs font-bold px-2.5 py-1 rounded mb-2">QUICKDASH ADMIN</div>
+        <h1 class="text-xl font-bold">Role-Based Operations Portal</h1>
+        <p class="text-xs text-slate-500 mt-1">Sign in with your dedicated Admin ID and Password.</p>
+      </div>
+
+      <div id="loginError" class="hidden text-xs bg-red-50 border border-red-200 text-red-700 rounded p-2.5"></div>
+
+      <form onsubmit="handleAdminLogin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Admin ID</label>
+          <input id="adminIdInput" type="text" required placeholder="e.g. ADM-SUPER-01" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm uppercase" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+          <input id="adminPasswordInput" type="password" required placeholder="Enter password" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm">
+          Sign In
+        </button>
+      </form>
+
+      <div class="border-t border-slate-100 pt-3 text-[11px] text-slate-500 space-y-1">
+        <div class="font-semibold text-slate-600">Role Portals:</div>
+        <div>• <code>ADM-SUPER-01</code> (Super Admin) • <code>ADM-STORE-01</code> (Store Admin)</div>
+        <div>• <code>ADM-FLEET-01</code> (Fleet Admin) • <code>ADM-FIN-01</code> (Finance Admin)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD SHELL -->
+  <div id="dashboardShell" class="hidden min-h-screen flex flex-col">
+    <!-- Top Bar -->
+    <header class="bg-slate-900 text-white px-4 py-3">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="bg-emerald-500 text-slate-950 font-bold px-2 py-0.5 rounded text-xs">QD OPS</span>
+          <div>
+            <div class="font-bold text-sm" id="adminHeaderTitle">QuickDash Admin</div>
+            <div class="text-[11px] text-slate-300" id="adminHeaderMeta"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="audioUnlockBtn" onclick="playChime()" class="hidden px-2.5 py-1 rounded text-xs bg-slate-800 border border-slate-700 hover:bg-slate-700">
+            Test Order Chime
+          </button>
+          <button onclick="adminLogout()" class="px-3 py-1 rounded text-xs font-semibold bg-red-600 hover:bg-red-700">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- New Order Alert Banner -->
+    <div id="newOrderBanner" class="hidden bg-amber-500 text-slate-950 px-4 py-2.5 text-sm font-bold">
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+        <span id="newOrderBannerText">New Customer Order Received!</span>
+        <div class="flex items-center gap-2">
+          <button onclick="switchTab('orders'); dismissNewOrderBanner();" class="px-3 py-1 rounded bg-slate-900 text-white text-xs">View Live Orders</button>
+          <button onclick="dismissNewOrderBanner()" class="px-2 py-1 rounded border border-slate-900/30 text-xs">Dismiss</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="bg-white border-b border-slate-200 px-4">
+      <div id="tabBar" class="max-w-7xl mx-auto flex flex-wrap gap-1 py-2"></div>
+    </nav>
+
+    <!-- Status Toast -->
+    <div id="adminToast" class="hidden max-w-7xl mx-auto w-full px-4 mt-3">
+      <div id="adminToastInner" class="px-4 py-2 rounded-lg text-sm font-medium border"></div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto w-full px-4 py-5 flex-1">
+      <!-- INVENTORY TAB -->
+      <section id="tab-inventory" class="hidden space-y-4">
+        <div class="bg-white border border-slate-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-bold text-lg">Master Catalog &amp; Inventory</h2>
+            <p class="text-xs text-slate-500">Default stock = 0. Inline edit stock/price, toggle Show/Hide, or upload Catalog PDF.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="px-3 py-2 rounded-lg text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200 cursor-pointer hover:bg-blue-100">
+              Upload Catalog PDF
+              <input id="pdfUploadInput" type="file" accept=".pdf" class="hidden" onchange="uploadCatalogPdf(event)" />
+            </label>
+            <button onclick="openProductModal(null)" class="px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">
+              + Add Product
+            </button>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="bg-white border border-slate-200 rounded-lg p-3 grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <input id="invSearch" type="text" placeholder="Search SKU or Product Name..." class="border border-slate-300 rounded px-3 py-1.5 text-sm" oninput="renderInventory()" />
+          <select id="invCategoryFilter" class="border border-slate-300 rounded px-3 py-1.5 text-sm" onchange="renderInventory()"></select>
+          <select id="invTypeFilter" class="border border-slate-300 rounded px-3 py-1.5 text-sm" onchange="renderInventory()">
+            <option value="all">All Types</option>
+            <option value="Fresh">Fresh Produce</option>
+            <option value="Packaged">Packaged</option>
+          </select>
+          <select id="invStockFilter" class="border border-slate-300 rounded px-3 py-1.5 text-sm" onchange="renderInventory()">
+            <option value="all">All Stock Levels</option>
+            <option value="in_stock">In Stock (&gt; 0)</option>
+            <option value="low_stock">Low Stock (1 - 5)</option>
+            <option value="out_of_stock">Out of Stock (0)</option>
+          </select>
+        </div>
+
+        <div class="text-xs text-slate-500" id="invCountNote"></div>
+
+        <!-- Inventory Table -->
+        <div class="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+              <tr>
+                <th class="p-3">SKU</th>
+                <th class="p-3">Product</th>
+                <th class="p-3">Category / Type</th>
+                <th class="p-3">Price (₹)</th>
+                <th class="p-3">Stock</th>
+                <th class="p-3">Visible</th>
+                <th class="p-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="invTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- LIVE ORDERS TAB -->
+      <section id="tab-orders" class="hidden space-y-4">
+        <div class="bg-white border border-slate-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-bold text-lg">Live Orders Queue</h2>
+            <p class="text-xs text-slate-500">Auto-polls every 4 seconds. Assign real riders and update delivery status.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="orderStatusFilter" class="border border-slate-300 rounded px-3 py-1.5 text-xs" onchange="loadAdminOrders()">
+              <option value="all">All Statuses</option>
+              <option value="PLACED">PLACED</option>
+              <option value="PACKED">PACKED</option>
+              <option value="OUT_FOR_DELIVERY">OUT_FOR_DELIVERY</option>
+              <option value="DELIVERED">DELIVERED</option>
+              <option value="CANCELLED">CANCELLED</option>
+            </select>
+            <button onclick="loadAdminOrders()" class="px-3 py-1.5 rounded border border-slate-300 text-xs font-semibold bg-white hover:bg-slate-50">Refresh</button>
+          </div>
+        </div>
+        <div id="adminOrdersList" class="space-y-3"></div>
+      </section>
+
+      <!-- RIDERS TAB -->
+      <section id="tab-riders" class="hidden space-y-4">
+        <div class="bg-white border border-slate-200 rounded-lg p-4">
+          <h2 class="font-bold text-lg mb-3">Onboard Real Rider</h2>
+          <form onsubmit="createRider(event)" class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+            <input id="riderCodeInput" type="text" required placeholder="Rider ID (e.g. RDR-01)" class="border border-slate-300 rounded px-3 py-2 text-sm uppercase" />
+            <input id="riderNameInput" type="text" required placeholder="Full Name" class="border border-slate-300 rounded px-3 py-2 text-sm" />
+            <input id="riderPhoneInput" type="text" required placeholder="Phone Number" class="border border-slate-300 rounded px-3 py-2 text-sm" />
+            <input id="riderVehicleInput" type="text" required placeholder="Vehicle Number" class="border border-slate-300 rounded px-3 py-2 text-sm uppercase" />
+            <button type="submit" class="px-4 py-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm">Add Rider</button>
+          </form>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+              <tr>
+                <th class="p-3">Rider ID</th>
+                <th class="p-3">Name</th>
+                <th class="p-3">Phone</th>
+                <th class="p-3">Vehicle</th>
+                <th class="p-3">Active Orders</th>
+                <th class="p-3">Status</th>
+                <th class="p-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="ridersTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- CUSTOMERS TAB (Super Admin) -->
+      <section id="tab-customers" class="hidden space-y-4">
+        <div class="bg-white border border-slate-200 rounded-lg p-4 flex items-center justify-between">
+          <div>
+            <h2 class="font-bold text-lg">Customer User Management</h2>
+            <p class="text-xs text-slate-500">Only real customer signups appear here. Block/unblock accounts as needed.</p>
+          </div>
+          <button onclick="loadCustomers()" class="px-3 py-1.5 rounded border border-slate-300 text-xs font-semibold">Refresh</button>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+              <tr>
+                <th class="p-3">Phone</th>
+                <th class="p-3">Name</th>
+                <th class="p-3">Address &amp; GPS</th>
+                <th class="p-3">Orders</th>
+                <th class="p-3">Total Spend</th>
+                <th class="p-3">Status</th>
+                <th class="p-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="customersTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- FINANCE TAB -->
+      <section id="tab-finance" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-bold text-lg">Finance &amp; Rider COD Reconciliation</h2>
+            <p class="text-xs text-slate-500">Real UPI vs COD revenue and rider COD settlement tracking.</p>
+          </div>
+          <button onclick="loadFinance()" class="px-3 py-1.5 rounded border border-slate-300 bg-white text-xs font-semibold">Refresh</button>
+        </div>
+
+        <div id="financeKpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+        <div class="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+          <h3 class="font-bold text-sm">Rider COD Reconciliation</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+                <tr>
+                  <th class="p-2.5">Rider</th>
+                  <th class="p-2.5">Unsettled COD Orders</th>
+                  <th class="p-2.5">Unsettled Amount</th>
+                  <th class="p-2.5">Settled Amount</th>
+                  <th class="p-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="riderCodTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+          <h3 class="font-bold text-sm">Order Payment Ledger</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+                <tr>
+                  <th class="p-2.5">Order #</th>
+                  <th class="p-2.5">Customer</th>
+                  <th class="p-2.5">Method</th>
+                  <th class="p-2.5">Order Status</th>
+                  <th class="p-2.5">Payment Status</th>
+                  <th class="p-2.5">Rider</th>
+                  <th class="p-2.5">Total</th>
+                  <th class="p-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="financeOrdersBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTINGS & ADMINS TAB (Super Admin) -->
+      <section id="tab-settings" class="hidden space-y-5">
+        <div class="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+          <h2 class="font-bold text-lg">Delivery Fee Configuration</h2>
+          <form onsubmit="saveDeliverySettings(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Base Delivery Fee (₹)</label>
+              <input id="baseFeeInput" type="number" step="0.01" min="0" required class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Free Delivery Threshold (₹)</label>
+              <input id="freeThresholdInput" type="number" step="0.01" min="0" required class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
+            </div>
+            <button type="submit" class="px-4 py-2 rounded bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold">Save Settings</button>
+          </form>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-lg p-4 space-y-4">
+          <h2 class="font-bold text-lg">Admin Accounts (Create / Disable)</h2>
+          <form onsubmit="createAdminAccount(event)" class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+            <input id="newAdminId" type="text" required placeholder="Admin ID (e.g. ADM-STORE-02)" class="border border-slate-300 rounded px-3 py-2 text-sm uppercase" />
+            <input id="newAdminName" type="text" required placeholder="Name" class="border border-slate-300 rounded px-3 py-2 text-sm" />
+            <select id="newAdminRole" class="border border-slate-300 rounded px-3 py-2 text-sm">
+              <option value="store_admin">Store Admin</option>
+              <option value="fleet_admin">Fleet Admin</option>
+              <option value="finance_admin">Finance Admin</option>
+              <option value="super_admin">Super Admin</option>
+            </select>
+            <input id="newAdminPassword" type="password" required minlength="6" placeholder="Password (min 6)" class="border border-slate-300 rounded px-3 py-2 text-sm" />
+            <button type="submit" class="px-4 py-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Create Admin</button>
+          </form>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+                <tr>
+                  <th class="p-2.5">Admin ID</th>
+                  <th class="p-2.5">Name</th>
+                  <th class="p-2.5">Role</th>
+                  <th class="p-2.5">Status</th>
+                  <th class="p-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="adminsTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- DYNAMIC ADD / EDIT PRODUCT MODAL -->
+  <div id="productModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div class="bg-white rounded-lg border border-slate-200 w-full max-w-lg p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="productModalTitle" class="font-bold text-lg">Add Product</h3>
+        <button onclick="closeProductModal()" class="text-xs border px-2 py-1 rounded text-slate-500">Close</button>
+      </div>
+      <form onsubmit="saveProductForm(event)" class="space-y-3 text-sm">
+        <input type="hidden" id="prodEditId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">SKU</label>
+            <input id="prodSku" type="text" required placeholder="QD-2001" class="w-full border border-slate-300 rounded px-3 py-1.5 uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Product Type</label>
+            <select id="prodType" onchange="toggleProductTypeFields()" class="w-full border border-slate-300 rounded px-3 py-1.5">
+              <option value="Packaged">Packaged / Ready-Made</option>
+              <option value="Fresh">Fresh Produce (Fruits &amp; Veg)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Product Name</label>
+            <input id="prodName" type="text" required class="w-full border border-slate-300 rounded px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+            <input id="prodCategory" type="text" required placeholder="Fresh Vegetables" class="w-full border border-slate-300 rounded px-3 py-1.5" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label id="prodUnitLabel" class="block text-xs font-semibold text-slate-600 mb-1">Unit</label>
+            <input id="prodUnit" type="text" required placeholder="500 g / 1 bunch" class="w-full border border-slate-300 rounded px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Price (₹)</label>
+            <input id="prodPrice" type="number" step="0.01" min="0" required class="w-full border border-slate-300 rounded px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Stock</label>
+            <input id="prodStock" type="number" min="0" required class="w-full border border-slate-300 rounded px-3 py-1.5" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Image URL (optional — auto category placeholder if blank)</label>
+          <input id="prodImageUrl" type="text" placeholder="/static/categories/fresh-vegetables.svg or https://..." class="w-full border border-slate-300 rounded px-3 py-1.5" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Description</label>
+          <textarea id="prodDescription" rows="2" class="w-full border border-slate-300 rounded px-3 py-1.5"></textarea>
+        </div>
+
+        <!-- Packaged Fields -->
+        <div id="packagedFields" class="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded border border-slate-200">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Ingredients</label>
+            <input id="prodIngredients" type="text" placeholder="e.g. Milk, sugar, cocoa" class="w-full border border-slate-300 rounded px-3 py-1.5 bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Expiry Date</label>
+            <input id="prodExpiry" type="date" class="w-full border border-slate-300 rounded px-3 py-1.5 bg-white" />
+          </div>
+        </div>
+
+        <!-- Fresh Fields -->
+        <div id="freshFields" class="hidden bg-emerald-50 p-3 rounded border border-emerald-200">
+          <label class="block text-xs font-semibold text-emerald-900 mb-1">Freshness / Shelf Life</label>
+          <input id="prodShelfLife" type="text" placeholder="e.g. 3 days" class="w-full border border-emerald-300 rounded px-3 py-1.5 bg-white" />
+        </div>
+
+        <label class="flex items-center gap-2 text-xs font-medium">
+          <input id="prodVisible" type="checkbox" checked />
+          <span>Visible on Customer Website</span>
+        </label>
+
+        <button type="submit" class="w-full py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold">
+          Save Product
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE =
+      new URLSearchParams(window.location.search).get("api") ||
+      localStorage.getItem("qd_api_base") ||
+      (window.location.port === "8000" ? window.location.origin : "http://127.0.0.1:8000");
+
+    const ROLE_TABS = {
+      super_admin: ["inventory", "orders", "riders", "customers", "finance", "settings"],
+      store_admin: ["inventory"],
+      fleet_admin: ["orders", "riders"],
+      finance_admin: ["finance"],
+    };
+
+    const TAB_LABELS = {
+      inventory: "Inventory & Catalog",
+      orders: "Live Orders",
+      riders: "Riders",
+      customers: "Customers",
+      finance: "Finance & COD",
+      settings: "Settings & Admins",
+    };
+
+    let adminToken = localStorage.getItem("qd_admin_token") || "";
+    let currentAdmin = JSON.parse(localStorage.getItem("qd_admin_user") || "null");
+    let activeTab = "";
+    let inventoryItems = [];
+    let ridersCache = [];
+    let lastKnownOrderId = null;
+    let orderAlertPollTimer = null;
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(msg, type = "info") {
+      const box = document.getElementById("adminToast");
+      const inner = document.getElementById("adminToastInner");
+      const styles = {
+        info: "bg-blue-50 border-blue-200 text-blue-900",
+        success: "bg-emerald-50 border-emerald-200 text-emerald-900",
+        error: "bg-red-50 border-red-200 text-red-900",
+      };
+      inner.className = `px-4 py-2 rounded-lg text-sm font-medium border ${styles[type] || styles.info}`;
+      inner.textContent = msg;
+      box.classList.remove("hidden");
+      setTimeout(() => box.classList.add("hidden"), 4500);
+    }
+
+    async function apiFetch(path, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      if (adminToken) headers["Authorization"] = `Bearer ${adminToken}`;
+      if (options.body && !(options.body instanceof FormData)) {
+        headers["Content-Type"] = "application/json";
+      }
+      const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401 && adminToken) {
+          adminLogout();
+        }
+        throw new Error(data.detail || `Request failed (${res.status})`);
+      }
+      return data;
+    }
+
+    // ---------- Audio Chime (Web Audio API) ----------
+    function playChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const notes = [880, 1174.66];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.18, ctx.currentTime + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.16 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.16);
+          osc.stop(ctx.currentTime + idx * 0.16 + 0.36);
+        });
+      } catch (_) {}
+    }
+
+    function dismissNewOrderBanner() {
+      document.getElementById("newOrderBanner").classList.add("hidden");
+    }
+
+    // ---------- Auth ----------
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const errBox = document.getElementById("loginError");
+      errBox.classList.add("hidden");
+      const admin_id = document.getElementById("adminIdInput").value.trim();
+      const password = document.getElementById("adminPasswordInput").value;
+      try {
+        const data = await apiFetch("/api/admin/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ admin_id, password }),
+        });
+        adminToken = data.token;
+        currentAdmin = data.admin;
+        localStorage.setItem("qd_admin_token", adminToken);
+        localStorage.setItem("qd_admin_user", JSON.stringify(currentAdmin));
+        enterDashboard();
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      }
+    }
+
+    function adminLogout() {
+      adminToken = "";
+      currentAdmin = null;
+      lastKnownOrderId = null;
+      if (orderAlertPollTimer) {
+        clearInterval(orderAlertPollTimer);
+        orderAlertPollTimer = null;
+      }
+      localStorage.removeItem("qd_admin_token");
+      localStorage.removeItem("qd_admin_user");
+      document.getElementById("dashboardShell").classList.add("hidden");
+      document.getElementById("loginScreen").classList.remove("hidden");
+    }
+
+    function enterDashboard() {
+      if (!adminToken || !currentAdmin) return;
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("dashboardShell").classList.remove("hidden");
+      document.getElementById("adminHeaderTitle").textContent = `${currentAdmin.name} Portal`;
+      document.getElementById("adminHeaderMeta").textContent = `${currentAdmin.admin_id} • Role: ${currentAdmin.role}`;
+
+      const allowed = ROLE_TABS[currentAdmin.role] || [];
+      const tabBar = document.getElementById("tabBar");
+      tabBar.innerHTML = allowed
+        .map(
+          (tab) =>
+            `<button id="tabBtn-${tab}" onclick="switchTab('${tab}')" class="px-3 py-1.5 rounded text-xs font-semibold border border-transparent hover:bg-slate-100">${TAB_LABELS[tab]}</button>`
+        )
+        .join("");
+
+      const canAlertOrders = allowed.includes("orders");
+      document.getElementById("audioUnlockBtn").classList.toggle("hidden", !canAlertOrders);
+      if (canAlertOrders) {
+        startOrderAlertPolling();
+      }
+
+      if (allowed.length > 0) {
+        switchTab(allowed[0]);
+      }
+    }
+
+    function switchTab(tab) {
+      const allowed = ROLE_TABS[currentAdmin?.role] || [];
+      if (!allowed.includes(tab)) return;
+      activeTab = tab;
+
+      Object.keys(TAB_LABELS).forEach((t) => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById(`tabBtn-${t}`);
+        if (btn) {
+          btn.className =
+            t === tab
+              ? "px-3 py-1.5 rounded text-xs font-semibold bg-slate-900 text-white"
+              : "px-3 py-1.5 rounded text-xs font-semibold text-slate-700 hover:bg-slate-100";
+        }
+      });
+
+      if (tab === "inventory") loadInventory();
+      if (tab === "orders") loadAdminOrders();
+      if (tab === "riders") loadRiders();
+      if (tab === "customers") loadCustomers();
+      if (tab === "finance") loadFinance();
+      if (tab === "settings") loadSettingsAndAdmins();
+    }
+
+    // ---------- Real-Time Order Polling & Chime ----------
+    async function startOrderAlertPolling() {
+      if (orderAlertPollTimer) clearInterval(orderAlertPollTimer);
+      try {
+        const initData = await apiFetch("/api/admin/orders");
+        lastKnownOrderId = initData.latest_order_id || 0;
+      } catch (_) {
+        lastKnownOrderId = 0;
+      }
+
+      orderAlertPollTimer = setInterval(async () => {
+        if (!adminToken || !currentAdmin) return;
+        try {
+          const data = await apiFetch(`/api/admin/orders?since_id=${lastKnownOrderId}`);
+          const latest = data.latest_order_id || 0;
+          if (latest > lastKnownOrderId && (data.orders || []).length > 0) {
+            lastKnownOrderId = latest;
+            playChime();
+            const newest = data.orders[0];
+            document.getElementById("newOrderBannerText").textContent =
+              `New Order ${newest.order_number} from ${newest.customer_name} (₹${newest.total_amount.toFixed(2)})`;
+            document.getElementById("newOrderBanner").classList.remove("hidden");
+            if (activeTab === "orders") {
+              loadAdminOrders();
+            }
+          }
+        } catch (_) {}
+      }, 4000);
+    }
+
+    // ---------- Inventory ----------
+    async function loadInventory() {
+      try {
+        const data = await apiFetch("/api/admin/products");
+        inventoryItems = data.items || [];
+        const catSelect = document.getElementById("invCategoryFilter");
+        const prev = catSelect.value || "all";
+        catSelect.innerHTML =
+          `<option value="all">All Categories</option>` +
+          (data.categories || []).map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+        catSelect.value = prev;
+        renderInventory();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    function renderInventory() {
+      const q = document.getElementById("invSearch").value.trim().toLowerCase();
+      const cat = document.getElementById("invCategoryFilter").value;
+      const ptype = document.getElementById("invTypeFilter").value;
+      const sf = document.getElementById("invStockFilter").value;
+
+      const filtered = inventoryItems.filter((p) => {
+        if (cat && cat !== "all" && p.category !== cat) return false;
+        if (ptype !== "all" && p.product_type !== ptype) return false;
+        if (sf === "in_stock" && p.stock <= 0) return false;
+        if (sf === "out_of_stock" && p.stock !== 0) return false;
+        if (sf === "low_stock" && (p.stock < 1 || p.stock > 5)) return false;
+        if (q && !p.name.toLowerCase().includes(q) && !p.sku.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById("invCountNote").textContent = `Showing ${filtered.length} of ${inventoryItems.length} catalog items`;
+      const tbody = document.getElementById("invTableBody");
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-500">No catalog items found. Upload the Master Catalog PDF or add a product.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map(
+          (p) => `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-mono font-semibold text-slate-700">${esc(p.sku)}</td>
+            <td class="p-3">
+              <div class="font-semibold text-slate-900">${esc(p.name)}</div>
+              <div class="text-[11px] text-slate-500">${esc(p.unit)}</div>
+            </td>
+            <td class="p-3">
+              <div>${esc(p.category)}</div>
+              <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                p.product_type === "Fresh" ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"
+              }">${esc(p.product_type)}</span>
+            </td>
+            <td class="p-3">
+              <input id="inline-price-${p.id}" type="number" step="0.01" min="0" value="${p.price}" class="w-20 border border-slate-300 rounded px-2 py-1" />
+            </td>
+            <td class="p-3">
+              <input id="inline-stock-${p.id}" type="number" min="0" value="${p.stock}" class="w-20 border border-slate-300 rounded px-2 py-1" />
+            </td>
+            <td class="p-3">
+              <button onclick="toggleVisibility(${p.id}, ${!p.is_visible})" class="px-2 py-1 rounded text-[11px] font-semibold border ${
+                p.is_visible
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : "bg-slate-100 text-slate-500 border-slate-300"
+              }">${p.is_visible ? "Shown" : "Hidden"}</button>
+            </td>
+            <td class="p-3 text-right whitespace-nowrap space-x-1">
+              <button onclick="saveInlineProduct(${p.id})" class="px-2.5 py-1 rounded bg-slate-900 text-white font-semibold hover:bg-slate-800">Save</button>
+              <button onclick="openProductModal(${p.id})" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100">Edit</button>
+              <button onclick="deleteProduct(${p.id}, '${esc(p.name)}')" class="px-2 py-1 rounded border border-red-200 text-red-700 bg-red-50 hover:bg-red-100">Delete</button>
+            </td>
+          </tr>
+        `
+        )
+        .join("");
+    }
+
+    async function saveInlineProduct(id) {
+      const price = Number(document.getElementById(`inline-price-${id}`).value);
+      const stock = Number(document.getElementById(`inline-stock-${id}`).value);
+      try {
+        await apiFetch(`/api/admin/products/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ price, stock }),
+        });
+        showToast("Stock & price updated.", "success");
+        await loadInventory();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function toggleVisibility(id, nextVisible) {
+      try {
+        await apiFetch(`/api/admin/products/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ is_visible: nextVisible }),
+        });
+        showToast(nextVisible ? "Product is now visible." : "Product hidden from storefront.", "info");
+        await loadInventory();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function deleteProduct(id, name) {
+      if (!confirm(`Permanently delete "${name}"? Past order_items snapshots will remain intact.`)) return;
+      try {
+        await apiFetch(`/api/admin/products/${id}`, { method: "DELETE" });
+        showToast("Product permanently deleted (order history preserved).", "info");
+        await loadInventory();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function uploadCatalogPdf(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        showToast("Uploading and parsing catalog PDF...", "info");
+        const res = await apiFetch("/api/admin/catalog/upload-pdf", {
+          method: "POST",
+          body: fd,
+        });
+        showToast(`Catalog imported: ${res.total_parsed} parsed (${res.inserted} inserted, ${res.updated} updated).`, "success");
+        await loadInventory();
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        e.target.value = "";
+      }
+    }
+
+    // Dynamic Product Form Modal
+    function toggleProductTypeFields() {
+      const ptype = document.getElementById("prodType").value;
+      const isFresh = ptype === "Fresh";
+      document.getElementById("packagedFields").classList.toggle("hidden", isFresh);
+      document.getElementById("freshFields").classList.toggle("hidden", !isFresh);
+      document.getElementById("prodUnitLabel").textContent = isFresh ? "Unit / Pack Weight" : "Unit";
+    }
+
+    function openProductModal(productId) {
+      const p = productId ? inventoryItems.find((item) => item.id === productId) : null;
+      document.getElementById("productModalTitle").textContent = p ? `Edit ${p.sku}` : "Add New Product";
+      document.getElementById("prodEditId").value = p ? p.id : "";
+      document.getElementById("prodSku").value = p ? p.sku : "";
+      document.getElementById("prodType").value = p ? p.product_type : "Packaged";
+      document.getElementById("prodName").value = p ? p.name : "";
+      document.getElementById("prodCategory").value = p ? p.category : "";
+      document.getElementById("prodUnit").value = p ? p.unit : "";
+      document.getElementById("prodPrice").value = p ? p.price : "0";
+      document.getElementById("prodStock").value = p ? p.stock : "0";
+      document.getElementById("prodImageUrl").value = p ? p.image_url : "";
+      document.getElementById("prodDescription").value = p ? p.description || "" : "";
+      document.getElementById("prodIngredients").value = p ? p.ingredients || "" : "";
+      document.getElementById("prodExpiry").value = p ? p.expiry_date || "" : "";
+      document.getElementById("prodShelfLife").value = p ? p.shelf_life || "" : "";
+      document.getElementById("prodVisible").checked = p ? p.is_visible : true;
+      toggleProductTypeFields();
+      document.getElementById("productModal").classList.remove("hidden");
+    }
+
+    function closeProductModal() {
+      document.getElementById("productModal").classList.add("hidden");
+    }
+
+    async function saveProductForm(e) {
+      e.preventDefault();
+      const id = document.getElementById("prodEditId").value;
+      const product_type = document.getElementById("prodType").value;
+      const payload = {
+        sku: document.getElementById("prodSku").value.trim(),
+        name: document.getElementById("prodName").value.trim(),
+        category: document.getElementById("prodCategory").value.trim(),
+        product_type,
+        unit: document.getElementById("prodUnit").value.trim(),
+        price: Number(document.getElementById("prodPrice").value),
+        stock: Number(document.getElementById("prodStock").value),
+        image_url: document.getElementById("prodImageUrl").value.trim() || null,
+        description: document.getElementById("prodDescription").value.trim() || null,
+        ingredients: product_type === "Packaged" ? document.getElementById("prodIngredients").value.trim() || null : null,
+        expiry_date: product_type === "Packaged" ? document.getElementById("prodExpiry").value || null : null,
+        shelf_life: product_type === "Fresh" ? document.getElementById("prodShelfLife").value.trim() || null : null,
+        is_visible: document.getElementById("prodVisible").checked,
+      };
+      try {
+        if (id) {
+          await apiFetch(`/api/admin/products/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+          showToast("Product updated.", "success");
+        } else {
+          await apiFetch("/api/admin/products", { method: "POST", body: JSON.stringify(payload) });
+          showToast("Product created.", "success");
+        }
+        closeProductModal();
+        await loadInventory();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    // ---------- Live Orders & Riders ----------
+    async function loadAdminOrders() {
+      try {
+        const status = document.getElementById("orderStatusFilter").value;
+        const [ordersData, ridersData] = await Promise.all([
+          apiFetch(`/api/admin/orders?status=${encodeURIComponent(status)}`),
+          apiFetch("/api/admin/riders"),
+        ]);
+        ridersCache = (ridersData.riders || []).filter((r) => r.is_active);
+        const orders = ordersData.orders || [];
+        if ((ordersData.latest_order_id || 0) > (lastKnownOrderId || 0)) {
+          lastKnownOrderId = ordersData.latest_order_id;
+        }
+
+        const list = document.getElementById("adminOrdersList");
+        if (orders.length === 0) {
+          list.innerHTML = `<div class="bg-white border border-slate-200 rounded-lg p-8 text-center text-sm text-slate-500">No live orders yet. Real customer orders will appear here.</div>`;
+          return;
+        }
+
+        const statuses = ["PLACED", "PACKED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"];
+        list.innerHTML = orders
+          .map((o) => {
+            const riderOpts =
+              `<option value="">-- Select Active Rider --</option>` +
+              ridersCache
+                .map(
+                  (r) =>
+                    `<option value="${r.id}" ${o.rider_id === r.id ? "selected" : ""}>${esc(r.rider_code)} - ${esc(r.name)} (${esc(r.vehicle_number)})</option>`
+                )
+                .join("");
+
+            const statusOpts = statuses
+              .map((s) => `<option value="${s}" ${o.status === s ? "selected" : ""}>${s}</option>`)
+              .join("");
+
+            return `
+              <div class="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                  <div>
+                    <span class="font-bold text-sm">${esc(o.order_number)}</span>
+                    <span class="ml-2 px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-800">${esc(o.status)}</span>
+                    <span class="ml-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-blue-800">${esc(o.payment_method)} • ${esc(o.payment_status)}</span>
+                  </div>
+                  <div class="font-bold text-base">₹${o.total_amount.toFixed(2)}</div>
+                </div>
+
+                <div class="grid md:grid-cols-2 gap-3 text-xs">
+                  <div class="space-y-1">
+                    <div><span class="font-semibold">Customer:</span> ${esc(o.customer_name)} (${esc(o.customer_phone)})</div>
+                    <div><span class="font-semibold">Address:</span> ${esc(o.delivery_address)}</div>
+                    ${
+                      o.latitude != null
+                        ? `<div class="text-slate-500">GPS: ${o.latitude.toFixed(5)}, ${o.longitude.toFixed(5)}</div>`
+                        : ""
+                    }
+                  </div>
+                  <div class="space-y-1 bg-slate-50 p-2 rounded border border-slate-100">
+                    ${o.items
+                      .map((i) => `<div class="flex justify-between"><span>${esc(i.name)} × ${i.quantity}</span><span>₹${i.line_total.toFixed(2)}</span></div>`)
+                      .join("")}
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+                  <select id="assign-rider-${o.id}" class="border border-slate-300 rounded px-2.5 py-1.5">${riderOpts}</select>
+                  <button onclick="assignRiderToOrder(${o.id})" class="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white font-semibold">Assign Rider</button>
+                  <select id="order-status-${o.id}" class="border border-slate-300 rounded px-2.5 py-1.5 ml-auto">${statusOpts}</select>
+                  <button onclick="updateOrderStatus(${o.id})" class="px-3 py-1.5 rounded bg-slate-900 hover:bg-slate-800 text-white font-semibold">Update Status</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function assignRiderToOrder(orderId) {
+      const riderId = Number(document.getElementById(`assign-rider-${orderId}`).value);
+      if (!riderId) return showToast("Select a rider first.", "error");
+      try {
+        await apiFetch(`/api/admin/orders/${orderId}/assign-rider`, {
+          method: "PATCH",
+          body: JSON.stringify({ rider_id: riderId }),
+        });
+        showToast("Rider assigned.", "success");
+        await loadAdminOrders();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function updateOrderStatus(orderId) {
+      const status = document.getElementById(`order-status-${orderId}`).value;
+      try {
+        await apiFetch(`/api/admin/orders/${orderId}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ status }),
+        });
+        showToast(`Order status updated to ${status}.`, "success");
+        await loadAdminOrders();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function loadRiders() {
+      try {
+        const data = await apiFetch("/api/admin/riders");
+        const riders = data.riders || [];
+        const tbody = document.getElementById("ridersTableBody");
+        if (riders.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-500">No riders onboarded yet. Add your first real rider above.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = riders
+          .map(
+            (r) => `
+            <tr>
+              <td class="p-3 font-mono font-semibold">${esc(r.rider_code)}</td>
+              <td class="p-3 font-semibold">${esc(r.name)}</td>
+              <td class="p-3">${esc(r.phone)}</td>
+              <td class="p-3">${esc(r.vehicle_number)}</td>
+              <td class="p-3">${r.active_orders}</td>
+              <td class="p-3">
+                <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${
+                  r.is_active ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+                }">${r.is_active ? "Active" : "Inactive"}</span>
+              </td>
+              <td class="p-3 text-right">
+                <button onclick="toggleRider(${r.id}, ${!r.is_active})" class="px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-100">
+                  ${r.is_active ? "Deactivate" : "Activate"}
+                </button>
+              </td>
+            </tr>
+          `
+          )
+          .join("");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function createRider(e) {
+      e.preventDefault();
+      try {
+        await apiFetch("/api/admin/riders", {
+          method: "POST",
+          body: JSON.stringify({
+            rider_code: document.getElementById("riderCodeInput").value.trim(),
+            name: document.getElementById("riderNameInput").value.trim(),
+            phone: document.getElementById("riderPhoneInput").value.trim(),
+            vehicle_number: document.getElementById("riderVehicleInput").value.trim(),
+          }),
+        });
+        e.target.reset();
+        showToast("Rider onboarded.", "success");
+        await loadRiders();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function toggleRider(id, is_active) {
+      try {
+        await apiFetch(`/api/admin/riders/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ is_active }),
+        });
+        await loadRiders();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    // ---------- Customers (Super Admin) ----------
+    async function loadCustomers() {
+      try {
+        const data = await apiFetch("/api/admin/customers");
+        const customers = data.customers || [];
+        const tbody = document.getElementById("customersTableBody");
+        if (customers.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-500">No customers registered yet.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = customers
+          .map(
+            (c) => `
+            <tr>
+              <td class="p-3 font-mono font-semibold">${esc(c.phone)}</td>
+              <td class="p-3">${esc(c.name || "—")}</td>
+              <td class="p-3 max-w-xs">
+                <div>${esc(c.address || "—")}</div>
+                ${c.latitude != null ? `<div class="text-[11px] text-slate-400">GPS: ${c.latitude.toFixed(4)}, ${c.longitude.toFixed(4)}</div>` : ""}
+              </td>
+              <td class="p-3">${c.order_count}</td>
+              <td class="p-3 font-semibold">₹${c.total_spend.toFixed(2)}</td>
+              <td class="p-3">
+                <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${
+                  c.is_blocked ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"
+                }">${c.is_blocked ? "Blocked" : "Active"}</span>
+              </td>
+              <td class="p-3 text-right">
+                <button onclick="toggleCustomerBlock(${c.id}, ${!c.is_blocked})" class="px-2.5 py-1 rounded border text-xs font-semibold ${
+                  c.is_blocked ? "border-emerald-300 text-emerald-700 bg-emerald-50" : "border-red-200 text-red-700 bg-red-50"
+                }">${c.is_blocked ? "Unblock" : "Block"}</button>
+              </td>
+            </tr>
+          `
+          )
+          .join("");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function toggleCustomerBlock(id, is_blocked) {
+      try {
+        await apiFetch(`/api/admin/customers/${id}/block`, {
+          method: "PATCH",
+          body: JSON.stringify({ is_blocked }),
+        });
+        showToast(is_blocked ? "Customer blocked." : "Customer unblocked.", "info");
+        await loadCustomers();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    // ---------- Finance & COD ----------
+    async function loadFinance() {
+      try {
+        const [summary, ordersData] = await Promise.all([
+          apiFetch("/api/admin/finance/summary"),
+          apiFetch("/api/admin/finance/orders"),
+        ]);
+
+        document.getElementById("financeKpis").innerHTML = [
+          ["Total Revenue (Active Orders)", `₹${summary.total_revenue.toFixed(2)}`],
+          ["UPI Revenue", `₹${summary.upi_revenue.toFixed(2)}`],
+          ["COD Collected (Unsettled)", `₹${summary.cod_collected_unsettled.toFixed(2)}`],
+          ["COD Settled", `₹${summary.cod_settled_total.toFixed(2)}`],
+        ]
+          .map(
+            ([label, val]) => `
+            <div class="bg-white border border-slate-200 rounded-lg p-3">
+              <div class="text-xs text-slate-500">${label}</div>
+              <div class="text-xl font-bold mt-1">${val}</div>
+            </div>`
+          )
+          .join("");
+
+        const recBody = document.getElementById("riderCodTableBody");
+        const rec = summary.rider_reconciliation || [];
+        recBody.innerHTML =
+          rec.length === 0
+            ? `<tr><td colspan="5" class="p-4 text-center text-slate-500">No COD rider transactions yet.</td></tr>`
+            : rec
+                .map(
+                  (r) => `
+                  <tr>
+                    <td class="p-2.5 font-semibold">${esc(r.rider_code)} — ${esc(r.rider_name)} (${esc(r.phone)})</td>
+                    <td class="p-2.5">${r.unsettled_count}</td>
+                    <td class="p-2.5 font-semibold text-amber-700">₹${r.unsettled_amount.toFixed(2)}</td>
+                    <td class="p-2.5 text-emerald-700">₹${r.settled_amount.toFixed(2)}</td>
+                    <td class="p-2.5 text-right">
+                      ${
+                        r.unsettled_count > 0
+                          ? `<button onclick="settleRiderCod(${r.rider_id})" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold hover:bg-emerald-700">Settle All COD</button>`
+                          : `<span class="text-slate-400">Clear</span>`
+                      }
+                    </td>
+                  </tr>`
+                )
+                .join("");
+
+        const orders = ordersData.orders || [];
+        const fBody = document.getElementById("financeOrdersBody");
+        fBody.innerHTML =
+          orders.length === 0
+            ? `<tr><td colspan="8" class="p-4 text-center text-slate-500">No orders yet.</td></tr>`
+            : orders
+                .map((o) => {
+                  const canSettle = o.payment_method === "COD" && o.status === "DELIVERED" && !o.cod_settled;
+                  return `
+                    <tr>
+                      <td class="p-2.5 font-mono font-semibold">${esc(o.order_number)}</td>
+                      <td class="p-2.5">${esc(o.customer_name)} (${esc(o.customer_phone)})</td>
+                      <td class="p-2.5">${esc(o.payment_method)}</td>
+                      <td class="p-2.5">${esc(o.status)}</td>
+                      <td class="p-2.5 font-semibold">${esc(o.payment_status)}</td>
+                      <td class="p-2.5">${o.rider ? esc(o.rider.rider_code) : "—"}</td>
+                      <td class="p-2.5 font-semibold">₹${o.total_amount.toFixed(2)}</td>
+                      <td class="p-2.5 text-right">
+                        ${
+                          canSettle
+                            ? `<button onclick="settleSingleCod(${o.id})" class="px-2.5 py-1 rounded bg-slate-900 text-white font-semibold">Mark COD Settled</button>`
+                            : o.cod_settled
+                            ? `<span class="text-emerald-700 font-semibold">Settled</span>`
+                            : `<span class="text-slate-400">—</span>`
+                        }
+                      </td>
+                    </tr>`;
+                })
+                .join("");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function settleSingleCod(orderId) {
+      try {
+        await apiFetch(`/api/admin/finance/orders/${orderId}/settle-cod`, { method: "POST" });
+        showToast("COD marked as settled.", "success");
+        await loadFinance();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function settleRiderCod(riderId) {
+      try {
+        const res = await apiFetch(`/api/admin/finance/riders/${riderId}/settle-all`, { method: "POST" });
+        showToast(`Settled ${res.settled_count} COD orders (₹${res.settled_amount.toFixed(2)}).`, "success");
+        await loadFinance();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    // ---------- Settings & Admins (Super Admin) ----------
+    async function loadSettingsAndAdmins() {
+      try {
+        const [settings, adminsData] = await Promise.all([
+          apiFetch("/api/admin/settings/delivery"),
+          apiFetch("/api/admin/admins"),
+        ]);
+        document.getElementById("baseFeeInput").value = settings.base_delivery_fee;
+        document.getElementById("freeThresholdInput").value = settings.free_delivery_threshold;
+
+        const admins = adminsData.admins || [];
+        document.getElementById("adminsTableBody").innerHTML = admins
+          .map(
+            (a) => `
+            <tr>
+              <td class="p-2.5 font-mono font-semibold">${esc(a.admin_id)}</td>
+              <td class="p-2.5">${esc(a.name)}</td>
+              <td class="p-2.5">${esc(a.role)}</td>
+              <td class="p-2.5">
+                <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${
+                  a.is_active ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+                }">${a.is_active ? "Active" : "Disabled"}</span>
+              </td>
+              <td class="p-2.5 text-right">
+                ${
+                  a.id === currentAdmin.id
+                    ? `<span class="text-slate-400">Current</span>`
+                    : `<button onclick="toggleAdminActive(${a.id}, ${!a.is_active})" class="px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-100">${
+                        a.is_active ? "Disable" : "Enable"
+                      }</button>`
+                }
+              </td>
+            </tr>`
+          )
+          .join("");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function saveDeliverySettings(e) {
+      e.preventDefault();
+      try {
+        await apiFetch("/api/admin/settings/delivery", {
+          method: "PUT",
+          body: JSON.stringify({
+            base_delivery_fee: Number(document.getElementById("baseFeeInput").value),
+            free_delivery_threshold: Number(document.getElementById("freeThresholdInput").value),
+          }),
+        });
+        showToast("Delivery fee configuration saved.", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function createAdminAccount(e) {
+      e.preventDefault();
+      try {
+        await apiFetch("/api/admin/admins", {
+          method: "POST",
+          body: JSON.stringify({
+            admin_id: document.getElementById("newAdminId").value.trim(),
+            name: document.getElementById("newAdminName").value.trim(),
+            role: document.getElementById("newAdminRole").value,
+            password: document.getElementById("newAdminPassword").value,
+          }),
+        });
+        e.target.reset();
+        showToast("Admin account created.", "success");
+        await loadSettingsAndAdmins();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function toggleAdminActive(id, is_active) {
+      try {
+        await apiFetch(`/api/admin/admins/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ is_active }),
+        });
+        showToast("Admin account status updated.", "info");
+        await loadSettingsAndAdmins();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    // Boot
+    if (adminToken && currentAdmin) {
+      enterDashboard();
+    }
+  </script>
+</body>
+</html>
