@@ -416,7 +416,7 @@
     const API_BASE =
       new URLSearchParams(window.location.search).get("api") ||
       localStorage.getItem("qd_api_base") ||
-      (window.location.port === "8000" ? window.location.origin : "http://127.0.0.1:8000");
+      (window.location.port === "8000" ? window.location.origin : "https://instant-delivery-admin-page-production.up.railway.app");
 
     const ROLE_TABS = {
       super_admin: ["inventory", "orders", "riders", "customers", "finance", "settings"],
